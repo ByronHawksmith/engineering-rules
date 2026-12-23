@@ -1,0 +1,13 @@
+@startuml
+LAYOUT_WITH_LEGEND()
+Person(maintainer, "Rules Maintainer", "Changes rules and publishes pinned artifacts")
+System(rules_engine, "Engineering Rules Engine", "Deterministic checks and C4 diagram tooling")
+System_Ext(consumer, "Consumer Repository", "Installs one digest-pinned rules version")
+System_Ext(releases, "GitHub Releases", "Immutable versioned rules archives")
+
+Rel(maintainer, rules_engine, "Maintains, tests, and releases")
+Rel(rules_engine, releases, "Published as archive", "SHA-256 locked")
+Rel(consumer, releases, "Installs exact version")
+Rel(consumer, rules_engine, "Runs checks and diagram generation", "Python + Node 24")
+Rel(rules_engine, consumer, "Reports findings and writes outputs", "stdout + files")
+@enduml

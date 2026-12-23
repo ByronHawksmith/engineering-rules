@@ -18,6 +18,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         'language',
         'duplication',
         'module-kinds',
+        'diagrams',
     ],
     'plugins': [],
     'commands': [],
@@ -116,6 +117,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         'roots': [],
         'type_only': [],
         'tooling': 'tooling',
+    },
+    'diagrams': {
+        'config': 'engineering/diagrams.json',
     },
 }
 

@@ -1,0 +1,17 @@
+@startuml
+Person(maintainer, "Rules Maintainer", "Owns rule behavior and release digests")
+Person(developer, "Consumer Developer", "Runs pre-commit checks and reads diagrams")
+System(rules_engine, "Engineering Rules Engine", "Configurable deterministic checks and C4 diagram pipeline")
+System_Ext(consumer, "Consumer Repository", "Source, tests, docs, and generated diagrams")
+System_Ext(releases, "GitHub Releases", "Pinned engineering-rules archives")
+System_Ext(plantuml_release, "PlantUML Releases", "Pinned native PlantUML archive with SHA-256 lock")
+
+Rel(developer, consumer, "Edits and commits")
+Rel(consumer, releases, "Downloads rules archive")
+Rel(consumer, plantuml_release, "Downloads pinned renderer")
+Rel(consumer, rules_engine, "Invokes rules CLI and diagram CLI", "Python + Node")
+Rel(rules_engine, releases, "Maintainer publishes")
+Rel(plantuml_release, rules_engine, "Renders SVG", "Native binary")
+Rel(rules_engine, consumer, "Returns deterministic findings and diagrams")
+Rel(maintainer, rules_engine, "Maintains and verifies")
+@enduml

@@ -12,6 +12,7 @@ from architecture_policy import check_architecture
 from code_quality import check_code_quality
 from config import load_config
 from dependency_policy import check_factory_runtime
+from diagrams import check_diagrams
 from duplication_policy import check_duplication
 from language_policy import check_language
 from module_kinds import check_module_kinds
@@ -31,6 +32,7 @@ CHECKS: dict[str, Checker] = {
     'language': check_language,
     'duplication': check_duplication,
     'module-kinds': check_module_kinds,
+    'diagrams': check_diagrams,
 }
 USAGE = 'usage: cli.py [--root DIR] [--config FILE] [--list-checks]'
 
