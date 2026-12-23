@@ -52,7 +52,8 @@ class ModuleKindsTests(unittest.TestCase):
             'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME contracts/types.ts:1: ../kernel/run.ts',
             findings,
         )
-        self.assertTrue(any(item.startswith('RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME contracts/types.ts:2:') for item in findings))
+        second_line = 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME contracts/types.ts:2:'
+        self.assertTrue(any(item.startswith(second_line) for item in findings))
 
     def test_implementation_files_cannot_declare_or_reexport_types(self):
         self.write(

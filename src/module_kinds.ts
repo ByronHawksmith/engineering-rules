@@ -48,7 +48,14 @@ function resolveTarget(root: string, filePath: string, specifier: string): strin
   return normalized.startsWith('..') ? undefined : posix.normalize(normalized);
 }
 
-function checkTypeOnlyImport(node: SourceNode, entry: Entry, roles: Map<string, string>, root: string, line: number, findings: Finding[]): void {
+function checkTypeOnlyImport(
+  node: SourceNode,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  line: number,
+  findings: Finding[],
+): void {
   const specifier = node.moduleSpecifier?.text;
   if (!specifier) return;
   if (!node.importClause?.isTypeOnly) {
@@ -61,7 +68,14 @@ function checkTypeOnlyImport(node: SourceNode, entry: Entry, roles: Map<string, 
   }
 }
 
-function checkImplementationImport(node: SourceNode, entry: Entry, roles: Map<string, string>, root: string, line: number, findings: Finding[]): void {
+function checkImplementationImport(
+  node: SourceNode,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  line: number,
+  findings: Finding[],
+): void {
   const specifier = node.moduleSpecifier?.text;
   if (!specifier) return;
   const target = resolveTarget(root, entry.path, specifier);
@@ -81,7 +95,14 @@ function hasTypeSpecifier(node: SourceNode): boolean {
   return false;
 }
 
-function checkTypeOnlyExport(node: SourceNode, entry: Entry, roles: Map<string, string>, root: string, line: number, findings: Finding[]): void {
+function checkTypeOnlyExport(
+  node: SourceNode,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  line: number,
+  findings: Finding[],
+): void {
   if (!node.isTypeOnly) {
     addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', kindName(node.kind));
     return;
@@ -94,7 +115,14 @@ function checkTypeOnlyExport(node: SourceNode, entry: Entry, roles: Map<string, 
   }
 }
 
-function checkImplementationExport(node: SourceNode, entry: Entry, roles: Map<string, string>, root: string, line: number, findings: Finding[]): void {
+function checkImplementationExport(
+  node: SourceNode,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  line: number,
+  findings: Finding[],
+): void {
   if (node.isTypeOnly || hasTypeSpecifier(node)) {
     addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-REEXPORT', kindName(node.kind));
     return;
@@ -107,7 +135,14 @@ function checkImplementationExport(node: SourceNode, entry: Entry, roles: Map<st
   }
 }
 
-function checkTypeOnlyStatement(node: SourceNode, entry: Entry, roles: Map<string, string>, root: string, line: number, findings: Finding[]): void {
+function checkTypeOnlyStatement(
+  node: SourceNode,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  line: number,
+  findings: Finding[],
+): void {
   const kind = node.kind;
   if (kind === kindValue('ImportDeclaration')) {
     checkTypeOnlyImport(node, entry, roles, root, line, findings);
@@ -132,7 +167,14 @@ function checkImplementationChildren(sourceFile: SourceFile, entry: Entry, findi
   }
 }
 
-function checkStatement(statement: SourceNode, entry: Entry, roles: Map<string, string>, root: string, sourceFile: SourceFile, findings: Finding[]): void {
+function checkStatement(
+  statement: SourceNode,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  sourceFile: SourceFile,
+  findings: Finding[],
+): void {
   const line = lineOf(sourceFile, statement);
   if (entry.role === 'type_only') {
     checkTypeOnlyStatement(statement, entry, roles, root, line, findings);
@@ -145,7 +187,13 @@ function checkStatement(statement: SourceNode, entry: Entry, roles: Map<string, 
   }
 }
 
-function checkSourceFile(sourceFile: SourceFile, entry: Entry, roles: Map<string, string>, root: string, findings: Finding[]): void {
+function checkSourceFile(
+  sourceFile: SourceFile,
+  entry: Entry,
+  roles: Map<string, string>,
+  root: string,
+  findings: Finding[],
+): void {
   for (const statement of sourceFile.statements ?? []) {
     checkStatement(statement, entry, roles, root, sourceFile, findings);
   }
@@ -170,11 +218,17 @@ function installKinds(kinds: Record<string, number>): void {
 async function loadTypeScript(tooling: string): Promise<{ sync: ModuleApi; kinds: Record<string, number> }> {
   const require = createRequire(resolve(tooling, 'package.json'));
   const sync = await import(pathToFileURL(require.resolve('typescript/sync')).href) as ModuleApi;
-  const ast = await import(pathToFileURL(require.resolve('typescript/ast')).href) as { SyntaxKind: Record<string, number> };
+  const astPath = pathToFileURL(require.resolve('typescript/ast')).href;
+  const ast = await import(astPath) as { SyntaxKind: Record<string, number> };
   return { sync, kinds: ast.SyntaxKind };
 }
 
-function inspectEntries(root: string, api: InstanceType<ModuleApi['API']>, entries: Entry[], findings: Finding[]): void {
+function inspectEntries(
+  root: string,
+  api: InstanceType<ModuleApi['API']>,
+  entries: Entry[],
+  findings: Finding[],
+): void {
   const roles = new Map(entries.map((entry) => [entry.path, entry.role]));
   for (const entry of entries) {
     const absolute = resolve(root, entry.path);
