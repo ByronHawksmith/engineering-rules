@@ -1,6 +1,6 @@
 # engineering-rules
 
-Zero-dependency, deterministic repository rules engine for formatting-adjacent structural checks, architecture boundaries, naming, language restrictions, duplication, dependency policy, security baselines, and document gates.
+Zero-dependency, deterministic repository rules engine for structural layout, feature slices, architecture boundaries, naming, language restrictions, duplication, dependency policy, security baselines, and document gates.
 
 The engine is modular: each rule family is a separate Python module. A repository supplies an `engineering-rules/v1` JSON configuration selecting checks, rule limits, role maps, plugins, and external formatting/lint commands. No rule implementation belongs to the consuming repository.
 
@@ -13,6 +13,15 @@ python3 -B src/cli.py --root /path/to/repository --config /path/to/rules.json
 `--list-checks` prints built-in checks. Plugins are Python files listed in the config; each exposes `check(root, config) -> list[str]`. External commands are listed with `{name, command}` entries and must return zero.
 
 `module-kinds` enforces type-only versus implementation modules with the TypeScript compiler API. Configure `module_kinds.roots`, `module_kinds.type_only` globs, and `module_kinds.tooling` pointing at the dev tooling directory containing the pinned `typescript` package. It fails closed when Node or that toolchain is unavailable.
+
+## Structure and profile checks
+
+- `layout` enforces required paths, forbidden roots, source-root containment, and an optional top-level whitelist.
+- `feature-slices` enforces complete command/query slices: type-only input contract, handler, command validator, domain feature, mirrored adapter files, and matching tests. Configure `application_root`, `domain_root`, `tests_root`, and `adapter_roots`.
+- `profile` keeps a mandatory rules profile intact: required checks, commands, module-kind globs, scan roots, and an empty baseline for new repositories.
+- `architecture.roots` (or `scan_roots` when omitted) selects the modules analyzed for roles, layers, cycles, and external imports.
+
+Findings use stable codes such as `LAYOUT-MISSING`, `LAYOUT-FORBIDDEN`, `LAYOUT-SOURCE-OUTSIDE-ROOT`, `LAYOUT-UNKNOWN-ROOT`, `FEATURE-MISSING-HANDLER`, `FEATURE-MISSING-VALIDATOR`, `FEATURE-MISSING-TEST`, and `PROFILE-REQUIRED-CHECK`. Every finding blocks verification; there is no suppression mechanism.
 
 ## Deterministic C4 diagrams
 

@@ -19,6 +19,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         'duplication',
         'module-kinds',
         'diagrams',
+        'layout',
+        'feature-slices',
+        'profile',
     ],
     'plugins': [],
     'commands': [],
@@ -73,6 +76,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             'scripts/probe_inventory.py': ['inventory'],
         },
         'allow_missing_raw_roles': ['experiment'],
+        'runtime_builtin_roles': ['orchestration', 'experiment', 'test', 'composition'],
         'js_boundary': False,
     },
     'dependencies': {
@@ -121,6 +125,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     'diagrams': {
         'config': 'engineering/diagrams.json',
     },
+    'layout': {},
+    'feature-slices': {},
+    'profile': {},
 }
 
 

@@ -30,7 +30,7 @@ def _allow_external(relative: str, role: str, specifier: str, python: bool, conf
     if specifier.startswith('node:'):
         if role == 'adapter':
             return specifier in rules['runtime_builtins']
-        return role in ('orchestration', 'experiment', 'test')
+        return role in rules.get('runtime_builtin_roles', ('orchestration', 'experiment', 'test'))
     if specifier == 'cloudflare:workers':
         return role in ('adapter', 'experiment')
     if specifier == 'cf/config':
@@ -72,7 +72,8 @@ def _layer_findings(record: dict[str, object], config: dict) -> list[str]:
     source_role = module_role(source, config)
     target_role = module_role(target, config)
     label = f"{source}:{record['line']}"
-    if target_role == 'unknown' or target_role not in rules['role_edges'].get(source_role, ()):
+    allowed = rules['role_edges'].get(source_role, ())
+    if target_role == 'unknown' or target_role not in allowed:
         return [f"RULE-LAYER-IMPORT {label}: {source_role} -> {target} ({target_role})"]
     if source_role == 'adapter' and target_role == 'adapter':
         if _adapter_slice(source, rules) != _adapter_slice(target, rules):
@@ -83,12 +84,14 @@ def _layer_findings(record: dict[str, object], config: dict) -> list[str]:
 def _import_findings(root: Path, config: dict) -> list[str]:
     findings: list[str] = []
     rules = _architecture(config)
-    for path in repository_modules(root):
+    for path in repository_modules(root, config):
         relative = path.relative_to(root.resolve()).as_posix()
         if module_role(relative, config) == 'unknown':
             findings.append(f'RULE-MODULE-ROLE {relative}')
             continue
-        if relative.startswith(rules['adapter_prefix']) and len(relative.split('/')) < int(rules['adapter_path_min_parts']):
+        in_adapter = relative.startswith(rules['adapter_prefix'])
+        min_parts = int(rules['adapter_path_min_parts'])
+        if in_adapter and len(relative.split('/')) < min_parts:
             findings.append(f'RULE-ADAPTER-PATH {relative}')
         for record in module_imports(root, path):
             findings.extend(_external_findings(record, config))
@@ -98,9 +101,9 @@ def _import_findings(root: Path, config: dict) -> list[str]:
     return findings
 
 
-def _runtime_graph(root: Path) -> dict[str, set[str]]:
+def _runtime_graph(root: Path, config: dict) -> dict[str, set[str]]:
     graph: dict[str, set[str]] = {}
-    for path in repository_modules(root):
+    for path in repository_modules(root, config):
         relative = path.relative_to(root.resolve()).as_posix()
         edges = graph.setdefault(relative, set())
         for record in module_imports(root, path):
@@ -151,7 +154,7 @@ def check_architecture(root: Path, config: dict | None = None) -> list[str]:
     root = root.resolve()
     resolved = config or load_config()
     findings = _import_findings(root, resolved)
-    findings.extend(_cycles(_runtime_graph(root)))
+    findings.extend(_cycles(_runtime_graph(root, resolved)))
     if _architecture(resolved).get('js_boundary'):
         findings.extend(_js_boundary_findings(root, resolved))
     return sorted(set(findings))
