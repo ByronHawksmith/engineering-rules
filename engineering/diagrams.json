@@ -1,0 +1,48 @@
+{
+  "format": "c4-diagrams/v1",
+  "title": "Engineering Rules C4 Architecture",
+  "description": "Pinned provider-neutral engineering rules engine: deterministic repository checks, syntax-aware TypeScript analysis, and deterministic C4 diagram generation consumed by other repositories as a digest-pinned release artifact.",
+  "source_dir": "docs/diagrams/sources",
+  "output_dir": "docs/diagrams/generated",
+  "explorer": "docs/diagrams/engineering-rules-c4-explorer.html",
+  "landscape": "rules-landscape",
+  "systems": [
+    {
+      "id": "engineering_rules",
+      "name": "Engineering Rules Engine",
+      "context": "rules-context",
+      "container": "rules-container",
+      "sequences": [
+        {
+          "id": "consumer_verification",
+          "name": "Consumer Verification",
+          "diagram": "rules-verification-sequence"
+        }
+      ],
+      "containers": [
+        {
+          "id": "checkers",
+          "name": "Rule Checkers",
+          "components": [
+            {
+              "id": "checks",
+              "name": "Rule Check Modules",
+              "diagram": "rules-checks-components"
+            }
+          ]
+        },
+        {
+          "id": "diagram_tooling",
+          "name": "C4 Diagram Tooling",
+          "components": [
+            {
+              "id": "pipeline",
+              "name": "Diagram Generation Pipeline",
+              "diagram": "rules-diagram-components"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

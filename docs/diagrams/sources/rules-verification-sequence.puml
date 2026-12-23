@@ -1,0 +1,19 @@
+@startuml
+SHOW_INDEX()
+Person(consumer, "Consumer CI / Pre-commit")
+Container(cli, "Rules CLI", "Python")
+Container(checkers, "Rule Checkers", "Python")
+Container(diagrams, "C4 Diagram Pipeline", "Python")
+Container_Ext(repo, "Consumer Repository", "Git working tree")
+Container_Ext(plantuml, "Pinned PlantUML", "Native renderer")
+
+Rel(consumer, cli, "Runs pinned rules version")
+Rel(cli, checkers, "Runs configured checks")
+Rel(cli, diagrams, "Runs diagram check")
+Rel(diagrams, repo, "Reads manifest and sources")
+Rel(diagrams, plantuml, "Renders SVGs")
+Rel(plantuml, diagrams, "Returns deterministic SVG")
+Rel(diagrams, repo, "Compares generated paths")
+Rel(diagrams, cli, "Reports missing or stale output")
+Rel(cli, consumer, "Exits non-zero or PASS")
+@enduml

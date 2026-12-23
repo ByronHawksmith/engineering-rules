@@ -1,0 +1,21 @@
+@startuml
+Container_Boundary(checkers, "Rule Checkers") {
+  Component(cli, "CLI Orchestrator", "Python", "Selects configured checks and reports findings")
+  Component(config, "Config Loader", "Python", "Merges defaults with engineering/rules.json")
+  Component(architecture, "Architecture & Dependency Checks", "Python", "Layering, imports, runtime dependency policy, tooling pins")
+  Component(language, "Language, Naming & Duplication", "Python", "Naming, language rules, clone detection, and metrics")
+  Component(quality, "Code Quality & Security", "Python", "Numeric limits, baselines, secrets and workflow checks")
+  Component(module_kinds, "Module Kinds Check", "Python", "Classifies every TypeScript file by closed-world role")
+  Component(ts_ast, "TypeScript AST Helpers", "Node + TypeScript", "Compiler API parsing for syntax-aware module findings")
+  Component(graph, "Import Graph & Lexers", "Python + Node", "Import edges, JS/Python metrics, and text positions")
+}
+Rel(cli, config, "Loads")
+Rel(cli, architecture, "Runs")
+Rel(cli, language, "Runs")
+Rel(cli, quality, "Runs")
+Rel(cli, module_kinds, "Runs")
+Rel(architecture, graph, "Builds import graph")
+Rel(language, graph, "Uses lexers and metrics")
+Rel(quality, graph, "Uses metrics")
+Rel(module_kinds, ts_ast, "Spawns syntax scanner")
+@enduml

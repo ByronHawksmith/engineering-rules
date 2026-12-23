@@ -1,0 +1,23 @@
+@startuml
+Container_Boundary(pipeline, "C4 Diagram Tooling") {
+  Component(cli, "Diagram CLI", "Python", "Actions: check, write, write + stage")
+  Component(manifest, "Manifest & Source Validator", "Python", "Validates schema, paths, IDs, includes, and diagram kind markers")
+  Component(renderer, "PlantUML Installer & Renderer", "Python + native PlantUML", "Installs pinned archive, transforms vendored includes, renders SVG")
+  Component(explorer, "Explorer Builder", "Python", "Builds hierarchy model and deterministic provenance HTML")
+  ComponentDb(includes, "Vendored C4 Includes", "PlantUML / Apache-2.0", "C4 Context, Container, Component, Deployment, Dynamic, Sequence")
+}
+Component_Ext(ci, "Pre-commit & CI Gate", "Shell / GitHub Actions", "Runs exact pinned diagram check or write+stage")
+ComponentDb_Ext(repo, "Consumer Repository", "Git working tree", "engineering/diagrams.json, docs sources, generated outputs")
+Component_Ext(plantuml_release, "Pinned PlantUML Release", "HTTPS + SHA-256", "macOS ARM64 or Linux AMD64 native archive")
+
+Rel(ci, cli, "Invokes", "--check or --write --stage")
+Rel(cli, manifest, "Loads and validates")
+Rel(manifest, repo, "Reads manifest and sources")
+Rel(cli, renderer, "Requests SVG per diagram")
+Rel(renderer, includes, "Preloads matching C4 bundle")
+Rel(renderer, plantuml_release, "Downloads exact archive when missing")
+Rel(renderer, repo, "Produces SVG bytes")
+Rel(cli, explorer, "Builds deterministic explorer")
+Rel(explorer, repo, "Writes explorer HTML")
+Rel(cli, repo, "Writes or checks generated outputs")
+@enduml

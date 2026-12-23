@@ -1,0 +1,24 @@
+@startuml
+Container_Boundary(rules_system, "Engineering Rules Engine") {
+  Container(cli, "CLI Orchestrator", "Python 3", "Loads config, runs selected checks, plugins, commands, or diagram CLI")
+  Container(checkers, "Rule Checkers", "Python 3", "Architecture, dependency, quality, naming, security, documentation checks")
+  Container(ts_helpers, "TypeScript AST Helpers", "Node 24 + TypeScript 7", "Syntax-aware module-role and core-boundary checks")
+  Container(diagrams, "C4 Diagram Pipeline", "Python 3", "Validates manifests, renders SVGs, writes explorer HTML")
+  ContainerDb(config, "Rules Config & Baseline", "JSON / TSV", "engineering/rules.json, lock, and empty quality baseline")
+}
+ContainerDb_Ext(repo, "Consumer Repository", "Git working tree", "Tracked sources, tests, docs, diagram sources and outputs")
+Container_Ext(plantuml, "Pinned PlantUML Native", "GraalVM 1.2026.5", "Deterministic SVG renderer using vendored C4 includes")
+Container_Ext(releases, "Pinned Artifact Sources", "HTTPS releases", "engineering-rules and PlantUML archives checked by SHA-256")
+
+Rel(repo, cli, "Runs configured checks", "python3 -B cli.py")
+Rel(cli, config, "Reads")
+Rel(cli, checkers, "Invokes check modules")
+Rel(cli, ts_helpers, "Spawns", "Node 24")
+Rel(cli, diagrams, "Runs diagram action", "--check / --write")
+Rel(checkers, repo, "Scans tracked files")
+Rel(checkers, config, "Reads policy and baseline")
+Rel(diagrams, repo, "Reads manifest and .puml sources; compares outputs")
+Rel(diagrams, plantuml, "Renders SVG", "pinned binary")
+Rel(plantuml, diagrams, "Returns SVG bytes", "stdout")
+Rel(releases, repo, "Installed into ignored tooling cache", "SHA-256 locked")
+@enduml
