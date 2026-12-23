@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 type Entry = { path: string; role: 'type_only' | 'implementation' };
 type Finding = { path: string; line: number; code: string; detail: string };
+type FileContext = { root: string; entry: Entry; roles: Map<string, string>; findings: Finding[] };
 type PositionApi = { getLineAndCharacterOfPosition(position: number): { line: number } };
 type SourceNode = {
   kind: number;
@@ -28,13 +29,20 @@ type ModuleApi = {
 
 const kindNames = new Map<number, string>();
 const declarationKinds = new Set<number>();
+let syntaxKind: Record<string, number> = {};
 
 function kindName(kind: number): string {
   return kindNames.get(kind) ?? String(kind);
 }
 
-function addFinding(findings: Finding[], path: string, line: number, code: string, detail: string): void {
-  findings.push({ path, line, code, detail });
+function kindValue(name: string): number {
+  const value = syntaxKind[name];
+  if (value === undefined) throw new Error(`missing syntax kind: ${name}`);
+  return value;
+}
+
+function addFinding(context: FileContext, line: number, code: string, detail: string): void {
+  context.findings.push({ path: context.entry.path, line, code, detail });
 }
 
 function lineOf(sourceFile: SourceFile, node: SourceNode): number {
@@ -48,43 +56,29 @@ function resolveTarget(root: string, filePath: string, specifier: string): strin
   return normalized.startsWith('..') ? undefined : posix.normalize(normalized);
 }
 
-function checkTypeOnlyImport(
-  node: SourceNode,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  line: number,
-  findings: Finding[],
-): void {
+function checkTypeOnlyImport(context: FileContext, node: SourceNode, line: number): void {
   const specifier = node.moduleSpecifier?.text;
   if (!specifier) return;
   if (!node.importClause?.isTypeOnly) {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', specifier);
+    addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', specifier);
     return;
   }
-  const target = resolveTarget(root, entry.path, specifier);
-  if (!target || roles.get(target) !== 'type_only') {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-ONLY-IMPORT', specifier);
+  const target = resolveTarget(context.root, context.entry.path, specifier);
+  if (!target || context.roles.get(target) !== 'type_only') {
+    addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-ONLY-IMPORT', specifier);
   }
 }
 
-function checkImplementationImport(
-  node: SourceNode,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  line: number,
-  findings: Finding[],
-): void {
+function checkImplementationImport(context: FileContext, node: SourceNode, line: number): void {
   const specifier = node.moduleSpecifier?.text;
   if (!specifier) return;
-  const target = resolveTarget(root, entry.path, specifier);
-  const targetRole = target ? roles.get(target) : undefined;
+  const target = resolveTarget(context.root, context.entry.path, specifier);
+  const targetRole = target ? context.roles.get(target) : undefined;
   if (targetRole === 'type_only' && !node.importClause?.isTypeOnly) {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-RUNTIME-TYPE-IMPORT', specifier);
+    addFinding(context, line, 'RULE-MODULE-KINDS-RUNTIME-TYPE-IMPORT', specifier);
   }
   if (node.importClause?.isTypeOnly && targetRole === 'implementation') {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-IMPORT-TARGET', specifier);
+    addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-IMPORT-TARGET', specifier);
   }
 }
 
@@ -95,118 +89,77 @@ function hasTypeSpecifier(node: SourceNode): boolean {
   return false;
 }
 
-function checkTypeOnlyExport(
-  node: SourceNode,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  line: number,
-  findings: Finding[],
-): void {
+function checkTypeOnlyExport(context: FileContext, node: SourceNode, line: number): void {
   if (!node.isTypeOnly) {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', kindName(node.kind));
+    addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', kindName(node.kind));
     return;
   }
   const specifier = node.moduleSpecifier?.text;
   if (!specifier) return;
-  const target = resolveTarget(root, entry.path, specifier);
-  if (!target || roles.get(target) !== 'type_only') {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-ONLY-IMPORT', specifier);
+  const target = resolveTarget(context.root, context.entry.path, specifier);
+  if (!target || context.roles.get(target) !== 'type_only') {
+    addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-ONLY-IMPORT', specifier);
   }
 }
 
-function checkImplementationExport(
-  node: SourceNode,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  line: number,
-  findings: Finding[],
-): void {
+function checkImplementationExport(context: FileContext, node: SourceNode, line: number): void {
   if (node.isTypeOnly || hasTypeSpecifier(node)) {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-REEXPORT', kindName(node.kind));
+    addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-REEXPORT', kindName(node.kind));
     return;
   }
   const specifier = node.moduleSpecifier?.text;
   if (!specifier) return;
-  const target = resolveTarget(root, entry.path, specifier);
-  if (target && roles.get(target) === 'type_only') {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-RUNTIME-TYPE-IMPORT', specifier);
+  const target = resolveTarget(context.root, context.entry.path, specifier);
+  if (target && context.roles.get(target) === 'type_only') {
+    addFinding(context, line, 'RULE-MODULE-KINDS-RUNTIME-TYPE-IMPORT', specifier);
   }
 }
 
-function checkTypeOnlyStatement(
-  node: SourceNode,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  line: number,
-  findings: Finding[],
-): void {
+function checkTypeOnlyStatement(context: FileContext, node: SourceNode, line: number): void {
   const kind = node.kind;
   if (kind === kindValue('ImportDeclaration')) {
-    checkTypeOnlyImport(node, entry, roles, root, line, findings);
+    checkTypeOnlyImport(context, node, line);
   } else if (kind === kindValue('ExportDeclaration')) {
-    checkTypeOnlyExport(node, entry, roles, root, line, findings);
-  } else if (kind === kindValue('InterfaceDeclaration') || kind === kindValue('TypeAliasDeclaration')) {
-    return;
-  } else if (kind !== kindValue('EmptyStatement')) {
-    addFinding(findings, entry.path, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', kindName(kind));
+    checkTypeOnlyExport(context, node, line);
+  } else if (kind !== kindValue('InterfaceDeclaration') && kind !== kindValue('TypeAliasDeclaration')) {
+    if (kind !== kindValue('EmptyStatement')) {
+      addFinding(context, line, 'RULE-MODULE-KINDS-TYPE-ONLY-RUNTIME', kindName(kind));
+    }
   }
 }
 
-function checkImplementationChildren(sourceFile: SourceFile, entry: Entry, findings: Finding[]): void {
+function checkImplementationChildren(context: FileContext, sourceFile: SourceFile): void {
   const stack = [...(sourceFile.statements ?? [])];
   while (stack.length > 0) {
     const node = stack.pop();
     if (!node) continue;
     if (declarationKinds.has(node.kind)) {
-      addFinding(findings, entry.path, lineOf(sourceFile, node), 'RULE-MODULE-KINDS-DECLARATION', kindName(node.kind));
+      addFinding(context, lineOf(sourceFile, node), 'RULE-MODULE-KINDS-DECLARATION', kindName(node.kind));
     }
     stack.push(...node.getChildren());
   }
 }
 
-function checkStatement(
-  statement: SourceNode,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  sourceFile: SourceFile,
-  findings: Finding[],
-): void {
+function checkStatement(context: FileContext, sourceFile: SourceFile, statement: SourceNode): void {
   const line = lineOf(sourceFile, statement);
-  if (entry.role === 'type_only') {
-    checkTypeOnlyStatement(statement, entry, roles, root, line, findings);
-    return;
-  }
-  if (statement.kind === kindValue('ImportDeclaration')) {
-    checkImplementationImport(statement, entry, roles, root, line, findings);
+  if (context.entry.role === 'type_only') {
+    checkTypeOnlyStatement(context, statement, line);
+  } else if (statement.kind === kindValue('ImportDeclaration')) {
+    checkImplementationImport(context, statement, line);
   } else if (statement.kind === kindValue('ExportDeclaration')) {
-    checkImplementationExport(statement, entry, roles, root, line, findings);
+    checkImplementationExport(context, statement, line);
   }
 }
 
-function checkSourceFile(
-  sourceFile: SourceFile,
-  entry: Entry,
-  roles: Map<string, string>,
-  root: string,
-  findings: Finding[],
-): void {
+function checkSourceFile(context: FileContext, sourceFile: SourceFile): void {
   for (const statement of sourceFile.statements ?? []) {
-    checkStatement(statement, entry, roles, root, sourceFile, findings);
+    checkStatement(context, sourceFile, statement);
   }
-  if (entry.role === 'implementation') checkImplementationChildren(sourceFile, entry, findings);
-}
-
-function kindValue(name: string): number {
-  const value = [...kindNames.entries()].find(([, label]) => label === name)?.[0];
-  if (value === undefined) throw new Error(`missing syntax kind: ${name}`);
-  return value;
+  if (context.entry.role === 'implementation') checkImplementationChildren(context, sourceFile);
 }
 
 function installKinds(kinds: Record<string, number>): void {
+  syntaxKind = kinds;
   for (const [name, value] of Object.entries(kinds)) {
     if (typeof value === 'number') kindNames.set(value, name);
   }
@@ -223,22 +176,19 @@ async function loadTypeScript(tooling: string): Promise<{ sync: ModuleApi; kinds
   return { sync, kinds: ast.SyntaxKind };
 }
 
-function inspectEntries(
-  root: string,
-  api: InstanceType<ModuleApi['API']>,
-  entries: Entry[],
-  findings: Finding[],
-): void {
-  const roles = new Map(entries.map((entry) => [entry.path, entry.role]));
+function inspectEntries(root: string, api: InstanceType<ModuleApi['API']>, entries: Entry[]): Finding[] {
+  const roles = new Map(entries.map(entry => [entry.path, entry.role]));
+  const findings: Finding[] = [];
   for (const entry of entries) {
     const absolute = resolve(root, entry.path);
     const file = api.createSourceFile(absolute, readFileSync(absolute, 'utf8'));
     try {
-      checkSourceFile(file.sourceFile, entry, roles, root, findings);
+      checkSourceFile({ root, entry, roles, findings }, file.sourceFile);
     } finally {
       file.dispose();
     }
   }
+  return findings;
 }
 
 async function main(): Promise<number> {
@@ -248,14 +198,15 @@ async function main(): Promise<number> {
   const { sync, kinds } = await loadTypeScript(toolingArg);
   installKinds(kinds);
   const entries = JSON.parse(readFileSync(0, 'utf8')) as Entry[];
-  const findings: Finding[] = [];
   const api = new sync.API();
   try {
-    inspectEntries(root, api, entries, findings);
+    const findings = inspectEntries(root, api, entries);
+    for (const finding of findings) {
+      console.log(`${finding.code} ${finding.path}:${finding.line}: ${finding.detail}`);
+    }
   } finally {
     api.close();
   }
-  for (const finding of findings) console.log(`${finding.code} ${finding.path}:${finding.line}: ${finding.detail}`);
   return 0;
 }
 
