@@ -1,0 +1,7 @@
+{
+  "name": "engineering-rules-tooling",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "devDependencies": { "typescript": "7.1.2" }
+}

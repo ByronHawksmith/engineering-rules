@@ -23,5 +23,6 @@ jobs:
         with:
           node-version: '24.24.0'
           package-manager-cache: false
+      - run: npm ci --prefix tooling --ignore-scripts --no-audit --no-fund
       - run: PYTHONPATH=src python3 -B -m unittest discover -s tests -p 'test*.py'
       - run: node --test tests/*.test.ts

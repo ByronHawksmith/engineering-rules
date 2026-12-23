@@ -12,6 +12,8 @@ python3 -B src/cli.py --root /path/to/repository --config /path/to/rules.json
 
 `--list-checks` prints built-in checks. Plugins are Python files listed in the config; each exposes `check(root, config) -> list[str]`. External commands are listed with `{name, command}` entries and must return zero.
 
+`module-kinds` enforces type-only versus implementation modules with the TypeScript compiler API. Configure `module_kinds.roots`, `module_kinds.type_only` globs, and `module_kinds.tooling` pointing at the dev tooling directory containing the pinned `typescript` package. It fails closed when Node or that toolchain is unavailable.
+
 ## Verify the engine
 
 ```sh

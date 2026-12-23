@@ -14,6 +14,7 @@ from config import load_config
 from dependency_policy import check_factory_runtime
 from duplication_policy import check_duplication
 from language_policy import check_language
+from module_kinds import check_module_kinds
 from naming_policy import check_naming
 from security_scan import check_security_baseline
 from verify import check_documents
@@ -29,6 +30,7 @@ CHECKS: dict[str, Checker] = {
     'naming': check_naming,
     'language': check_language,
     'duplication': check_duplication,
+    'module-kinds': check_module_kinds,
 }
 USAGE = 'usage: cli.py [--root DIR] [--config FILE] [--list-checks]'
 

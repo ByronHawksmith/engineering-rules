@@ -17,6 +17,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         'naming',
         'language',
         'duplication',
+        'module-kinds',
     ],
     'plugins': [],
     'commands': [],
@@ -110,6 +111,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     'duplication': {
         'min_normalized_chars': 80,
+    },
+    'module_kinds': {
+        'roots': [],
+        'type_only': [],
+        'tooling': 'tooling',
     },
 }
 
