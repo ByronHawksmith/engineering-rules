@@ -9,8 +9,10 @@ from typing import Any, Callable
 
 from c4_explorer import build_model, render_explorer, source_digest
 from c4_manifest import DiagramError, load_manifest, read_sources
+from c4_outputs import attach_metadata, includes_digest, is_current, metadata_for
 from c4_plantuml import (
     ASSETS_DIR,
+    PLANTUML_VERSION,
     install_plantuml,
     prepare_includes,
     render_diagram,
@@ -48,14 +50,18 @@ def build_plan(
     manifest = load_manifest(root, config_path)
     sources = read_sources(root, manifest)
     outputs: dict[str, bytes] = {}
+    includes_hash = includes_digest(assets_dir)
+    renderer_name = f'plantuml-{PLANTUML_VERSION}'
     with tempfile.TemporaryDirectory(prefix='dkf-c4-render-') as temporary:
         temp = Path(temporary)
         includes = prepare_includes(assets_dir, temp / 'C4')
         chosen = renderer or _real_renderer(root, includes, temp / 'work')
         for diagram in manifest['diagrams']:
-            svg = chosen(diagram['kind'], sources[diagram['source']])
+            text = sources[diagram['source']]
+            svg = chosen(diagram['kind'], text)
             validate_svg(svg, diagram['id'])
-            outputs[diagram['output']] = svg
+            metadata = metadata_for(diagram, text, includes_hash, renderer_name)
+            outputs[diagram['output']] = attach_metadata(svg, metadata)
     _check_collisions(manifest, outputs)
     model = build_model(manifest, root)
     digest = source_digest(root, config_path, manifest)
@@ -70,7 +76,7 @@ def compare_outputs(root: Path, manifest: dict[str, Any], outputs: dict[str, byt
         path = root / relative
         if not path.is_file():
             findings.append(f'DIAGRAM-MISSING {relative}')
-        elif path.read_bytes() != expected:
+        elif not _output_matches(relative, path.read_bytes(), expected):
             findings.append(f'DIAGRAM-STALE {relative}')
     for relative in extra_outputs(root, manifest, outputs):
         findings.append(f'DIAGRAM-UNREFERENCED {relative}')
@@ -90,12 +96,19 @@ def extra_outputs(root: Path, manifest: dict[str, Any], outputs: dict[str, bytes
     return extras
 
 
+def _output_matches(relative: str, existing: bytes, expected: bytes) -> bool:
+    if relative.endswith('.svg'):
+        return is_current(existing, expected)
+    return existing == expected
+
+
 def write_outputs(root: Path, outputs: dict[str, bytes]) -> list[str]:
     changed = []
     for relative, payload in sorted(outputs.items()):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not path.is_file() or path.read_bytes() != payload:
+        current = path.read_bytes() if path.is_file() else None
+        if current is None or not _output_matches(relative, current, payload):
             path.write_bytes(payload)
             changed.append(relative)
     return changed

@@ -23,7 +23,9 @@ python3 -B src/diagram_cli.py --root . --config engineering/diagrams.json --writ
 python3 -B src/diagram_cli.py --root . --config engineering/diagrams.json --check
 ```
 
-`--write` renders SVGs plus an explorer HTML page and removes unreferenced generated SVGs; `--stage` stages only changed or removed outputs. `--check` fails on missing, stale, or unreferenced generated outputs. The `diagrams` rule check runs the same validation. Generated provenance contains a SHA-256 source digest instead of timestamps or commit hashes so reruns are reproducible.
+`--write` renders SVGs plus an explorer HTML page and removes unreferenced generated SVGs; `--stage` stages only changed or removed outputs. `--check` fails on missing, stale, or unreferenced generated outputs. The `diagrams` rule check runs the same validation.
+
+Each SVG embeds provenance (diagram id, kind, source path, source SHA-256, vendored include set SHA-256, renderer version, and a content digest over the renderer output). `--check` rerenders every diagram on the current platform, verifies that provenance and the SVG's content digest are intact, and compares the explorer HTML byte-for-byte. PlantUML native geometry can differ slightly between macOS and Linux because of platform font engines, so `--write` keeps an intact SVG whose provenance is current instead of churning bytes across platforms. No timestamps or commit hashes are embedded, and no timestamp, Docker, Java, or remote renderer is used.
 
 Enable the repository hook once:
 

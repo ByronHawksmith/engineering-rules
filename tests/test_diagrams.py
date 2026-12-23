@@ -18,6 +18,10 @@ def fake_renderer(kind: str, text: str) -> bytes:
     return SVG
 
 
+def alternate_platform_renderer(kind: str, text: str) -> bytes:
+    return fake_renderer(kind, text).replace(b'width="120px"', b'width="132px"')
+
+
 def puml(body: str) -> str:
     return f'@startuml\n{body}\n@enduml\n'
 
@@ -143,6 +147,28 @@ class DiagramPlanTests(unittest.TestCase):
             path.write_text(json.dumps(data), encoding='utf-8')
             with self.assertRaisesRegex(DiagramError, 'repository-relative'):
                 load_manifest(root, config_path)
+
+    def test_platform_specific_geometry_keeps_provenance_current(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            config_path = write_repo(root)
+            first_manifest, first_outputs = build_plan(root, config_path, renderer=fake_renderer)
+            write_outputs(root, first_outputs)
+            _, second_outputs = build_plan(root, config_path, renderer=alternate_platform_renderer)
+            self.assertEqual(compare_outputs(root, first_manifest, second_outputs), [])
+            self.assertEqual(write_outputs(root, second_outputs), [])
+
+    def test_svg_tampering_is_reported_as_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            config_path = write_repo(root)
+            loaded, outputs = build_plan(root, config_path, renderer=fake_renderer)
+            write_outputs(root, outputs)
+            target = root / 'docs' / 'diagrams' / 'generated' / 'rules-container.svg'
+            data = target.read_bytes()
+            target.write_bytes(data.replace(b'width="120px"', b'width="121px"', 1))
+            findings = compare_outputs(root, loaded, outputs)
+            self.assertIn('DIAGRAM-STALE docs/diagrams/generated/rules-container.svg', findings)
 
     def test_invalid_svg_is_rejected(self) -> None:
         with self.assertRaisesRegex(DiagramError, 'invalid SVG'):
