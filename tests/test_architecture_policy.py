@@ -22,9 +22,17 @@ class ArchitecturePolicyTests(unittest.TestCase):
         write_fixture(self.root, 'domain/rule.ts', "import { other } from './other.ts';\nexport const rule = other;\n")
         write_fixture(self.root, 'domain/other.ts', 'export const other = 1;\n')
         config = load_config()
+        config['architecture']['roots'] = ['domain']
         config['architecture']['role_prefixes'] = [['domain/', 'pure']]
         config['architecture']['role_edges'] = {'pure': ['pure']}
         self.assertEqual(check_architecture(self.root, config), [])
+        write_fixture(
+            self.root,
+            'domain/bad.ts',
+            "import { readFileSync } from 'node:fs';\nexport const x = readFileSync;\n",
+        )
+        findings = check_architecture(self.root, config)
+        self.assertIn('RULE-IMPORT-EXTERNAL domain/bad.ts:1: node:fs (pure)', findings)
 
     def test_rejects_forbidden_core_and_cross_slice_imports(self):
         write_fixture(

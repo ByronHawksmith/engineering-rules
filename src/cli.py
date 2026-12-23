@@ -14,9 +14,12 @@ from config import load_config
 from dependency_policy import check_factory_runtime
 from diagrams import check_diagrams
 from duplication_policy import check_duplication
+from feature_slices import check_feature_slices
 from language_policy import check_language
+from layout import check_layout
 from module_kinds import check_module_kinds
 from naming_policy import check_naming
+from profile import check_profile
 from security_scan import check_security_baseline
 from verify import check_documents
 
@@ -33,6 +36,9 @@ CHECKS: dict[str, Checker] = {
     'duplication': check_duplication,
     'module-kinds': check_module_kinds,
     'diagrams': check_diagrams,
+    'layout': check_layout,
+    'feature-slices': check_feature_slices,
+    'profile': check_profile,
 }
 USAGE = 'usage: cli.py [--root DIR] [--config FILE] [--list-checks]'
 

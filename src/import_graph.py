@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from code_js_lex import mask_js
+from config import load_config
 from text_positions import line_number
 
 STATEMENT_START = re.compile(r'(?:^|[;\n])\s*(?P<keyword>import|export)\b')
@@ -141,10 +142,17 @@ def module_imports(root: Path, path: Path) -> list[dict[str, object]]:
     return resolved
 
 
-def repository_modules(root: Path) -> list[Path]:
+def architecture_roots(config: dict | None = None) -> list[str]:
+    resolved = config or load_config()
+    architecture = resolved.get('architecture', {})
+    roots = architecture.get('roots') or resolved.get('scan_roots') or []
+    return [str(root).strip('/') for root in roots if str(root).strip()]
+
+
+def repository_modules(root: Path, config: dict | None = None) -> list[Path]:
     root = root.resolve()
     modules: list[Path] = []
-    for directory in ('apps', 'packages', 'scripts', 'tests', 'experiments', 'examples'):
+    for directory in architecture_roots(config):
         base = root / directory
         if not base.is_dir():
             continue
